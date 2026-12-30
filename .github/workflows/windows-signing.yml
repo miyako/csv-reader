@@ -23,14 +23,14 @@ on:
 permissions: {}
 
 concurrency:
-  group: go-csv-reader-windows-signing-${{ github.ref }}
+  group: csv-reader-windows-signing-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build unsigned Windows CLI
     if: >-
-      github.repository == 'miyako/go-csv-reader' &&
+      github.repository == 'miyako/csv-reader' &&
       github.repository_id == '1518442638' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
@@ -70,7 +70,7 @@ jobs:
     name: Sign through the central service
     needs: build
     if: >-
-      github.repository == 'miyako/go-csv-reader' &&
+      github.repository == 'miyako/csv-reader' &&
       github.repository_id == '1518442638' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
@@ -87,7 +87,7 @@ jobs:
     name: Verify signed artifact and evidence
     needs: [build, sign]
     if: >-
-      github.repository == 'miyako/go-csv-reader' &&
+      github.repository == 'miyako/csv-reader' &&
       github.repository_id == '1518442638' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
