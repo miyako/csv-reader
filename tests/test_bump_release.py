@@ -19,6 +19,8 @@ import rename_feature
 
 class BumpReleaseTests(unittest.TestCase):
     def setUp(self):
+        if __import__('json').loads((ROOT / 'template.json').read_text()).get('initialized'):
+            self.skipTest('template-maintenance tests require an uninitialized template checkout')
         self.root = ROOT / (".bump-release-test-" + uuid.uuid4().hex)
         self.root.mkdir()
         self.addCleanup(shutil.rmtree, self.root)
