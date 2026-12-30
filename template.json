@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "initialized": false,
-  "repository": "4d-component-template",
-  "namespace": "TemplateCLI",
-  "cli": "component-cli",
-  "language": null,
-  "feature": "Deterministic UTF-8 greeting example",
-  "version": "0.1.0"
+  "initialized": true,
+  "repository": "csv-reader",
+  "namespace": "CSVReader",
+  "cli": "csv-reader",
+  "language": "go",
+  "feature": "RFC 4180 CSV reader with an eBay transaction report preset",
+  "version": "0.1.0",
+  "feature_class": "Reader"
 }

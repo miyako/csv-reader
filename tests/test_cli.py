@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -9,12 +11,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTERS = ROOT / "cli-starters"
-ERROR = (
-    b'{"protocol":1,"error":{"code":"invalid_arguments","message":'
-    b'"expected greet --name <non-empty UTF-8 name> or --version"}}\n'
-)
-
-
 def json_line(value):
     return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
@@ -132,62 +128,44 @@ class ContractTests:
     def test_version(self):
         self.assert_result(["--version"], 0, b'{"protocol":1,"version":"0.1.0"}\n', b"")
 
-    def test_name(self):
-        self.assertIn(" ", str(self.executable))
-        name = '😀 "quoted" \\backslash; \'$()\''
-        self.assert_result(
-            ["greet", "--name", name], 0,
-            json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-        )
+    def read(self, data, *options):
+        result = subprocess.run([os.fspath(self.executable), "read", "--input", "-", *options],
+                                input=data, capture_output=True, timeout=30)
+        stream = result.stdout if result.returncode == 0 else result.stderr
+        return result.returncode, json.loads(stream)
 
-    def test_names(self):
-        names = [
-            "World", "two words", " ", " leading and trailing ",
-            "世界 café 😀", 'a"b\\c', "line\nbreak", "\t\r\b\f",
-            "".join(chr(value) for value in range(1, 32)),
-            "<>&/\u2028\u2029", "\u007f\u0080\u07ff\u0800\uffff\U0010ffff",
-            "--version", "$(echo not-executed); `echo nope`",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assert_result(
-                    ["greet", "--name", name], 0,
-                    json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-                )
+    def test_matches_python_csv_writer(self):
+        table = [["a", "b", "c"],
+                 ["x,y", 'say "hi"', "l1\r\nl2"],
+                 ["", " padded ", "世界 😀"],
+                 ["semi;colon", "tab\there", "l1\nl2\rl3"]]
+        for delimiter in ",;\t|":
+            with self.subTest(delimiter=delimiter):
+                text = io.StringIO(newline="")
+                csv.writer(text, delimiter=delimiter).writerows(table)
+                status, out = self.read(text.getvalue().encode(), "--delimiter", delimiter)
+                self.assertEqual((status, out["headers"], out["rows"]), (0, table[0], table[1:]))
 
-    def test_invalid_arguments(self):
-        cases = [
-            [], [""], ["unknown"], ["greet"], ["greet", "--name"],
-            ["greet", "--name", ""], ["greet", "World"],
-            ["greet", "--name=World"], ["greet", "--unknown", "World"],
-            ["greet", "--name", "World", "--name", "Again"],
-            ["greet", "--name", "World", "extra"],
-            ["--name", "World", "greet"], ["greet", "--version"],
-            ["--version", "extra"], ["--version", "--version"],
-            ["greet", "--name", "World", "--version"],
-            ["GREET", "--name", "World"], ["greet", "--Name", "World"],
-        ]
-        for arguments in cases:
-            with self.subTest(arguments=arguments):
-                self.assert_result(arguments, 2, b"", ERROR)
+    def test_large_multiline_table(self):
+        rows = b"".join(b'%d,"line one\nline, two"\r\n' % i for i in range(50000))
+        status, out = self.read(b"n,text\r\n" + rows)
+        self.assertEqual((status, len(out["rows"]), out["lines"][-1]), (0, 50000, 100000))
 
-    @unittest.skipUnless(os.name == "posix", "raw byte arguments require POSIX")
-    def test_malformed_utf8(self):
-        malformed = [
-            b"\x80", b"\xff", b"\xc0\xaf", b"\xc1\xbf", b"\xc2",
-            b"\xe2\x82", b"\xe2(\xa1", b"\xe0\x80\x80", b"\xed\xa0\x80",
-            b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80",
-            b"\xf8\x88\x80\x80\x80", b"valid\xfe",
-        ]
-        for value in malformed:
-            for arguments in (
-                [b"greet", b"--name", value],
-                [value, b"--name", b"World"],
-                [b"greet", value, b"World"],
-                [b"--version", value],
-            ):
-                with self.subTest(arguments=arguments):
-                    self.assert_result(arguments, 2, b"", ERROR)
+    def test_preamble(self):
+        data = b'\xef\xbb\xbf--,--\n"never closed\n\nType,Fee\nOrder,--\n'
+        status, out = self.read(data, "--require", "Type", "--null", "--")
+        self.assertEqual((status, out["headerLine"], out["rows"]), (0, 4, [["Order", None]]))
+
+    def test_failures(self):
+        for data, options, status, code in (
+                (b'a\n"x\n', (), 4, "unterminated_quote"),
+                (b"a\n\xff\n", (), 4, "invalid_encoding"),
+                (b"a\n", ("--require", "Type"), 5, "header_not_found"),
+                (b"a,b\n1,2\n", ("--max-bytes", "3"), 6, "resource_limit"),
+                (b"", ("--delimiter", '"'), 2, "invalid_arguments")):
+            with self.subTest(code=code):
+                actual, out = self.read(data, *options)
+                self.assertEqual((actual, out["error"]["code"]), (status, code))
 
 
 class GoCLI(ContractTests, unittest.TestCase):

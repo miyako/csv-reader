@@ -3,7 +3,7 @@ var $ignored : Integer
 var $parameter; $name; $target : Text
 var $folderPath : Text
 var $request; $result; $report : Object
-var $tool : cs.TemplateCLI.Greeting
+var $tool : cs.CSVReader.Reader
 var $requestFile; $statusFile : 4D.File
 var $renamedExecutable : 4D.File
 var $cases : Collection
@@ -32,8 +32,14 @@ $target:="macOS-universal"
 If (Is Windows)
 	$target:="Windows-x64"
 End if
-$tool:=cs.TemplateCLI.Greeting.new($target)
-$cases:=New collection("world"; "path with spaces"; "quote \" and \\ slash"; "line\nbreak"; "日本語"; "$() ; & % !")
+$tool:=cs.CSVReader.Reader.new($target)
+// The same five inputs as tests/host/contract.json
+$cases:=New collection
+$cases.push("name,note\n\"Doe, Jane\",x\n")
+$cases.push("a,b\n\"say \"\"hi\"\"\",2\n")
+$cases.push("a,b\r\n\"line1\r\nline2\",x\r\n")
+$cases.push("id;名前\n1;\"東京;大阪\"\n")
+$cases.push("day,id\n2026-01-05,007\n")
 $report:=New object("success"; True; "finished"; False; "cases"; New collection)
 $report.compiled:=$tool._cli.compiled
 HOST_Phase:="renamed executable"
@@ -42,7 +48,7 @@ If (Is Windows)
 Else
 	$renamedExecutable:=File($request.executable; fk posix path)
 End if
-$report.renamedExecutable:=cs.TemplateCLI._Process.new().execute($renamedExecutable; New collection("--version"))
+$report.renamedExecutable:=cs.CSVReader._Process.new().execute($renamedExecutable; New collection("--version"))
 If (Not($report.renamedExecutable.ok))
 	$report.success:=False
 End if
@@ -51,19 +57,15 @@ If ($request.expectCompiled#$report.compiled)
 	$report.success:=False
 End if
 For each ($name; $cases)
-	$result:=$tool.greet($name)
+	$result:=$tool.readText($name)
 	$report.cases.push($result)
 	If (Not($result.ok))
 		$report.success:=False
-	Else
-		If ($result.value.message#("Hello, "+$name+"!"))
-			$report.success:=False
-		End if
 	End if
 End for each
-$result:=$tool.greet("")
+$result:=$tool.readText("a\n\"x\n")
 $report.invalid:=$result
-If ($result.ok | ($result.exitCode#2))
+If ($result.ok | ($result.exitCode#4))
 	$report.success:=False
 End if
 $result:=$tool.version()
@@ -76,18 +78,18 @@ Else
 	End if
 End if
 HOST_Phase:="missing executable"
-$result:=cs.TemplateCLI._CLI.new("missing-cli"; $target).execute(New collection("--version"))
+$result:=cs.CSVReader._CLI.new("missing-cli"; $target).execute(New collection("--version"))
 $report.missing:=$result
 If ($result.error.code#"missing_executable")
 	$report.success:=False
 End if
-$result:=cs.TemplateCLI.Greeting.new("unsupported-arm-target").version()
+$result:=cs.CSVReader.Reader.new("unsupported-arm-target").version()
 $report.unsupported:=$result
 If ($result.error.code#"unsupported_architecture")
 	$report.success:=False
 End if
 HOST_Phase:="launch failure"
-$result:=cs.TemplateCLI._Process.new().execute($requestFile; New collection)
+$result:=cs.CSVReader._Process.new().execute($requestFile; New collection)
 $report.launch:=$result
 If ($result.error.code#"launch_failed")
 	$report.success:=False
@@ -120,19 +122,15 @@ For each ($name; New collection("true"; "false"; "null"; "1"; "[]"))
 	End if
 End for each
 HOST_Phase:="File argument"
-$result:=cs.TemplateCLI._CLI.new("component-cli"; $target).execute(New collection("greet"; "--name"; $requestFile))
+$result:=cs.CSVReader._CLI.new("csv-reader"; $target).execute(New collection("read"; "--input"; $requestFile; "--no-header"; "--lenient"; "--keep-ragged"))
 $report.fileArgument:=$result
 If (Not($result.ok))
 	$report.success:=False
-Else
-	If (JSON Parse($result.stdout).message#("Hello, "+$parameter+"!"))
-		$report.success:=False
-	End if
 End if
 $report.rejectedArguments:=New collection
 HOST_Phase:="scalar arguments"
 For each ($invalid; New collection(123; 1.25; True; False; Null; Current date; Current time; New collection; New object))
-	$result:=cs.TemplateCLI._Process.new().execute($requestFile; New collection($invalid))
+	$result:=cs.CSVReader._Process.new().execute($requestFile; New collection($invalid))
 	$report.rejectedArguments.push(New object("type"; Value type($invalid); "result"; $result))
 	If ($result.ok | ($result.error.code#"invalid_argument"))
 		$report.success:=False
@@ -141,14 +139,14 @@ End for each
 $report.rejectedNul:=New collection
 HOST_Phase:="NUL arguments"
 For each ($name; New collection(Char(0)+"prefix"; "middle"+Char(0)+"suffix"; "trailing"+Char(0)))
-	$result:=cs.TemplateCLI._Process.new().execute($requestFile; New collection($name))
+	$result:=cs.CSVReader._Process.new().execute($requestFile; New collection($name))
 	$report.rejectedNul.push($result)
 	If ($result.ok | ($result.error.code#"invalid_argument"))
 		$report.success:=False
 	End if
 End for each
-$report.missingFile:=cs.TemplateCLI._Process.new().execute(Null; New collection)
-$report.missingArguments:=cs.TemplateCLI._Process.new().execute($requestFile; Null)
+$report.missingFile:=cs.CSVReader._Process.new().execute(Null; New collection)
+$report.missingArguments:=cs.CSVReader._Process.new().execute($requestFile; Null)
 If ($report.missingFile.ok | ($report.missingFile.error.code#"invalid_argument"))
 	$report.success:=False
 End if
@@ -156,17 +154,23 @@ If ($report.missingArguments.ok | ($report.missingArguments.error.code#"invalid_
 	$report.success:=False
 End if
 HOST_Phase:="Folder argument"
-$result:=cs.TemplateCLI._CLI.new("component-cli"; $target).execute(New collection("greet"; "--name"; $requestFile.parent))
-$report.folderArgument:=$result
-$folderPath:=$requestFile.parent.path
-If (Is Windows)
-	$folderPath:=$requestFile.parent.platformPath
-End if
-If (Not($result.ok))
+// A Folder is not readable input; pass it as a value to check its expansion.
+$report.folderArgument:=cs.CSVReader._CLI.new("csv-reader"; $target).execute(New collection("read"; "--input"; $requestFile; "--no-header"; "--lenient"; "--keep-ragged"; "--null"; $requestFile.parent))
+If (Not($report.folderArgument.ok))
 	$report.success:=False
-Else
-	If (JSON Parse($result.stdout).message#("Hello, "+$folderPath+"!"))
-		$report.success:=False
+End if
+HOST_Phase:="eBay report"
+var $sample : 4D.File
+var $sale : Object
+$sample:=Folder(Temporary folder; fk platform path).file("ebay-"+Generate UUID+".csv")
+$sample.setText("--,--\nNotes, with a 5\" stray quote\n\nTransaction creation date,Type,Order number,Quantity,Net amount,Payout date,Item title\n\"Jun 23, 2026\",Order,01-2,2,\"1,234.50\",3 Jul 2026,\"Lamp, 12\"\" brass\"\nJun-23,Payout,--,--,-5,--,--\n"; "UTF-8"; Document unchanged)
+$result:=cs.CSVReader.EBayReport.new($target).read($sample)
+$sample.delete()
+$report.ebayOk:=False
+If ($result.ok)
+	If ($result.value.transactions.length=2)
+		$sale:=$result.value.transactions[0]
+		$report.ebayOk:=($sale["Transaction creation date"]=!2026-06-23!) && ($sale["Payout date"]=!2026-07-03!) && ($sale["Net amount"]=1234.5) && ($sale.Quantity=2) && ($sale["Order number"]="01-2") && ($sale["Item title"]="Lamp, 12\" brass") && ($result.value.transactions[1].Quantity=Null) && ($result.value.warnings.length=1)
 	End if
 End if
 $report.finished:=True

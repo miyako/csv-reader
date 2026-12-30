@@ -1,10 +1,183 @@
 {
-  "schema": 1,
-  "cases": [
-    {"args": ["--version"], "exitCode": 0, "stdout": {"protocol": 1, "version": "$VERSION"}, "stderr": ""},
-    {"args": ["greet", "--name", "世界 café"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, 世界 café!"}, "stderr": ""},
-    {"args": ["greet", "--name", "quote\" slash\\\n"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, quote\" slash\\\n!"}, "stderr": ""},
-    {"args": ["greet", "--name", ""], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}},
-    {"args": ["unknown"], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}}
-  ]
+ "schema": 1,
+ "cases": [
+  {
+   "args": [
+    "--version"
+   ],
+   "exitCode": 0,
+   "stdout": {
+    "protocol": 1,
+    "version": "$VERSION"
+   },
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read",
+    "--input",
+    "-"
+   ],
+   "exitCode": 0,
+   "stdin": "name,note\n\"Doe, Jane\",x\n",
+   "stdout": {
+    "protocol": 1,
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "headerLine": 1,
+    "preamble": [],
+    "headers": [
+     "name",
+     "note"
+    ],
+    "keys": [
+     "name",
+     "note"
+    ],
+    "rows": [
+     [
+      "Doe, Jane",
+      "x"
+     ]
+    ],
+    "lines": [
+     2
+    ],
+    "raggedLines": []
+   },
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read",
+    "--input",
+    "-"
+   ],
+   "exitCode": 0,
+   "stdin": "a,b\r\n\"line1\r\nline2\",x\r\n",
+   "stdout": {
+    "protocol": 1,
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "headerLine": 1,
+    "preamble": [],
+    "headers": [
+     "a",
+     "b"
+    ],
+    "keys": [
+     "a",
+     "b"
+    ],
+    "rows": [
+     [
+      "line1\r\nline2",
+      "x"
+     ]
+    ],
+    "lines": [
+     2
+    ],
+    "raggedLines": []
+   },
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read",
+    "--input",
+    "-",
+    "--require",
+    "Type",
+    "--null",
+    "--"
+   ],
+   "exitCode": 0,
+   "stdin": "--,--\nNotes: 5\" wide\nType,Fee\nOrder,--\n",
+   "stdout": {
+    "protocol": 1,
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "headerLine": 3,
+    "preamble": [
+     [
+      "--",
+      "--"
+     ],
+     [
+      "Notes: 5\" wide"
+     ]
+    ],
+    "headers": [
+     "Type",
+     "Fee"
+    ],
+    "keys": [
+     "Type",
+     "Fee"
+    ],
+    "rows": [
+     [
+      "Order",
+      null
+     ]
+    ],
+    "lines": [
+     4
+    ],
+    "raggedLines": []
+   },
+   "stderr": ""
+  },
+  {
+   "args": [
+    "read",
+    "--input",
+    "-"
+   ],
+   "exitCode": 4,
+   "stdin": "a\n\"x\n",
+   "stdout": "",
+   "stderr": {
+    "protocol": 1,
+    "error": {
+     "code": "unterminated_quote",
+     "message": "quoted field is never closed",
+     "line": 2
+    }
+   }
+  },
+  {
+   "args": [
+    "read",
+    "--input",
+    "-"
+   ],
+   "exitCode": 4,
+   "stdin": "a,b\n1\n",
+   "stdout": "",
+   "stderr": {
+    "protocol": 1,
+    "error": {
+     "code": "field_count",
+     "message": "expected 2 fields, found 1",
+     "line": 2
+    }
+   }
+  },
+  {
+   "args": [
+    "unknown"
+   ],
+   "exitCode": 2,
+   "stdout": "",
+   "stderr": {
+    "protocol": 1,
+    "error": {
+     "code": "invalid_arguments",
+     "message": "expected read --input <path|-> [--delimiter auto|comma|semicolon|tab|pipe|CHAR] [--encoding utf-8|windows-1252] [--require NAME]... [--skip-lines N] [--null TOKEN] [--max-bytes N] [--no-header] [--keep-ragged] [--lenient], or --version"
+    }
+   }
+  }
+ ]
 }

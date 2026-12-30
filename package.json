@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "csv-reader",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "RFC 4180 CSV reader with an eBay transaction report preset",
   "license": "MIT",
   "tool": {
     "platform": "macos",
