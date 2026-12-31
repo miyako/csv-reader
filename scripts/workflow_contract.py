@@ -311,7 +311,8 @@ def validate(root=ROOT):
         "group": "bump-version-${{ github.ref }}", "cancel-in-progress": False},
         "serialize source bumps per selected branch")
     expected_jobs = {
-        "ci": {"configuration": None, "native": "configuration", "assembly": ["configuration", "native"]},
+        "ci": {"configuration": None, "native": "configuration", "assembly": ["configuration", "native"],
+               "hosted": ["configuration", "native"]},
         "bump-version": {"bump": None},
         "build": {"preflight": None, "native": "preflight",
                   "windows_stage": ["preflight", "native"],
@@ -560,7 +561,7 @@ def validate(root=ROOT):
     for name, jobs in documents.items():
         for job_name, job in jobs["jobs"].items():
             if not (name == "ci" and job_name == "native") and "uses" not in job:
-                expected_runner = ("macos-15-intel" if job_name == "assembly" else "macos-15" if job_name == "compile" else
+                expected_runner = ("macos-15-intel" if job_name == "assembly" else "macos-15" if job_name in {"compile", "hosted"} else
                                    "windows-2022" if job_name in {"windows_stage", "windows_verify"}
                                    else "ubuntu-24.04")
                 require(job.get("runs-on") == expected_runner, "unsupported runner for the canonical profile")
@@ -575,12 +576,13 @@ def validate(root=ROOT):
                 require(not re.search(r"\bgh\s+release\s+(?:create|edit|upload)\b|\bgit\s+tag\b", run),
                         "release mutations belong only in the validated publication helper")
     optional = "vars.FOURD_ENABLED == 'true' && github.ref_type != 'tag' && !inputs.release_call"
-    host = command(ci["jobs"]["assembly"], "scripts/accept_hosted.py", optional)[1]
-    require(host.get("if") == optional, "CI host acceptance must remain opt-in and nonduplicated")
+    hosted_job = ci["jobs"]["hosted"]
+    require(hosted_job.get("if") == optional, "CI host acceptance job must remain opt-in")
+    host = command(hosted_job, "scripts/accept_hosted.py", optional)[1]
     invocation(host, 'python scripts/accept_hosted.py --repository "$GITHUB_REPOSITORY" '
                      '--tool4d .tools/tool4d.app/Contents/MacOS/tool4d', "CI package acceptance")
     for name, job, artifacts in (
-        ("ci", ci["jobs"]["assembly"], {"component-resources", "compiled-component", "component-acceptance-diagnostics"}),
+        ("ci", hosted_job, {"compiled-component", "component-acceptance-diagnostics"}),
         ("build", compile_job, {"compiled-release", "release-acceptance-diagnostics"}),
     ):
         uploads = {step["with"]["name"]: step for step in job["steps"]
@@ -594,6 +596,9 @@ def validate(root=ROOT):
                         and "dist/*.acceptance.json" in step["with"]["path"]
                         and step["with"].get("if-no-files-found") == "error",
                         "accepted ZIP and adjacent evidence are required")
+    assembly_uploads = {step["with"]["name"] for step in ci["jobs"]["assembly"]["steps"]
+                        if step.get("uses") == "actions/upload-artifact@v4"}
+    require(assembly_uploads == {"component-resources"}, "assembly must publish component-resources")
     policy = command(version, "sign_release.py")[1]
     require(policy.get("env") is None and policy.get("shell") is None,
             "signing policy comes only from release-policy.json")
