@@ -64,7 +64,7 @@ release tests error here (`cli-starters` is removed by initialization).
 
 | Invocation | stdout |
 | --- | --- |
-| `csv-reader --version` | `{"protocol":1,"version":"0.1.0"}` |
+| `csv-reader --version` | `{"protocol":1,"version":"21.0.0"}` |
 | `csv-reader read --input FILE [options]` | one line of JSON |
 
 Exit status: 2 arguments, 3 I/O, 4 malformed input, 5 header not found,
@@ -97,8 +97,8 @@ are a separate deliberate choice that this pipeline does not implement.
 The three release workflows follow `workflow-contract.json` and are validated
 by `scripts/workflow_contract.py` (install its pinned parser with
 `pip install -r tooling/requirements-workflow.txt`): **CI** is nonpublishing,
-**Bump version** commits synchronized version metadata, and **Build** runs
-manually on main for authorized publication.
+combined **Build** on main bumps, synchronizes, validates and publishes, and the
+**Windows signing canary** remains a nonpublishing enrollment probe.
 
 Apple notarization secrets follow the
 [user-owned credential setup guide](AGENTS.md#user-owned-credential-setup-and-reuse);
@@ -106,3 +106,23 @@ the helper is `scripts/set-release-secrets.sh`. Windows x64 signing uses the
 central `miyako/4d-windows-signing` service through
 `.github/workflows/build.yml` and the `windows-signing.yml` canary; both are
 enabled for version `0.1.0` in `release-policy.json`.
+
+
+## Component package layout and releases
+
+The authoritative component version is stored in the root `Info.plist` and is
+synchronized with `package.json`, `template.json`, CLI metadata, documentation
+and host contracts. Release archives contain `<repository>.4dbase/Contents/`
+with `Contents/Info.plist` and the component resources under `Contents/`.
+
+For tool4d 20.8 host acceptance only, `scripts/test_4d.py` stages a temporary
+exact-byte runtime view with the archived `.4DZ`, `Resources`, and `Libraries`
+adjacent to one another. This view is test-only and is never substituted for the
+strict `Contents/`-based release ZIP.
+
+Run **Build** on `main` with the optional semantic `mode` input (patch is the
+default). One dispatch bumps and synchronizes the plist and other version
+surfaces, commits the prepared source, validates that exact commit, and uses
+the bumped version as the prefix-free tag. The former standalone version-bump
+workflow is no longer used. Existing tags, releases and signing policy entries
+are not rewritten.

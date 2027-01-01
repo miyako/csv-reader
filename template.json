@@ -6,6 +6,6 @@
   "cli": "csv-reader",
   "language": "go",
   "feature": "RFC 4180 CSV reader with an eBay transaction report preset",
-  "version": "0.1.0",
+  "version": "21.0.0",
   "feature_class": "Reader"
 }
