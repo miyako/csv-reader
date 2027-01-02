@@ -64,7 +64,7 @@ release tests error here (`cli-starters` is removed by initialization).
 
 | Invocation | stdout |
 | --- | --- |
-| `csv-reader --version` | `{"protocol":1,"version":"21.0.1"}` |
+| `csv-reader --version` | `{"protocol":1,"version":"21.0.2"}` |
 | `csv-reader read --input FILE [options]` | one line of JSON |
 
 Exit status: 2 arguments, 3 I/O, 4 malformed input, 5 header not found,

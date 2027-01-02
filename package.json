@@ -1,6 +1,6 @@
 {
   "name": "csv-reader",
-  "version": "21.0.1",
+  "version": "21.0.2",
   "private": true,
   "description": "RFC 4180 CSV reader with an eBay transaction report preset",
   "license": "MIT",

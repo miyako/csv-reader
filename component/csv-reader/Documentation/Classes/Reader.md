@@ -8,7 +8,7 @@
 | `readFile(file; {options})` | `headers`, `keys`, `rows`, `lines`, `preamble`, `headerLine`, `delimiter`, `encoding`, `raggedLines` |
 | `readText(text; {options})` | the same, through a temporary file |
 | `toObjects(value)` | a Collection of objects, one per row |
-| `version()` | `{"protocol":1,"version":"21.0.1"}` |
+| `version()` | `{"protocol":1,"version":"21.0.2"}` |
 
 Every read returns `{ok, value}` or `{ok:false, error:{code, message, line}}`.
 

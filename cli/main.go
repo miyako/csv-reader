@@ -111,7 +111,7 @@ func write(to io.Writer, value any) error {
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Println(`{"protocol":1,"version":"21.0.1"}`)
+		fmt.Println(`{"protocol":1,"version":"21.0.2"}`)
 		return
 	}
 	out, problem := run(args, os.Stdin)
